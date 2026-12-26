@@ -33,3 +33,23 @@ end
 def fixture(filename)
   File.join(fixture_path, filename)
 end
+
+# An IO-like object exposing only #read, #seek, and #pos — the contract
+# DBF::Table.new documents for its data argument — with no #size.
+class SizelessIO
+  def initialize(io)
+    @io = io
+  end
+
+  def read(*args)
+    @io.read(*args)
+  end
+
+  def seek(*args)
+    @io.seek(*args)
+  end
+
+  def pos
+    @io.pos
+  end
+end

@@ -47,4 +47,18 @@ RSpec.describe DBF::RecordIterator do
       expect(records.size).to eq table.record_count
     end
   end
+
+  describe 'an IO that does not respond to #size' do
+    it 'enumerates every record, ending at EOF' do
+      reader = SizelessIO.new(data)
+      records = described_class.new(
+        reader, table.record_context, table.header_length,
+        table.record_length, table.record_count
+      ).each.to_a
+
+      expect(records.size).to eq table.record_count
+      expect(records.map { |record| record&.attributes })
+        .to eq attributes_with(chunk_size: table.record_length * table.record_count)
+    end
+  end
 end

@@ -64,5 +64,10 @@ RSpec.describe DBF::Memo::Foxpro do
       result = memo.get(8)
       expect(result).to eq memo_text
     end
+
+    it 'reads a multi-block memo from an IO that does not respond to #size' do
+      memo = DBF::Memo::Foxpro.new(SizelessIO.new(StringIO.new(fpt_data)), '30')
+      expect(memo.get(8)).to eq memo_text
+    end
   end
 end

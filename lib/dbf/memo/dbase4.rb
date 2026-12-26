@@ -11,15 +11,12 @@ module DBF
         header = data.read(BLOCK_HEADER_SIZE)
         return nil unless header && header.bytesize == BLOCK_HEADER_SIZE
 
-        length = limit(header.unpack1('x4L'))
-
         # Bound the read by the bytes remaining so a crafted 32-bit length
         # field cannot force a ~4 GiB allocation from a small memo file.
-        remaining = data.size - data.pos
-        length = remaining if length > remaining
+        length = clamp_length(limit(header.unpack1('x4L')))
         return nil if length <= 0
 
-        data.read(length)
+        read_memo(length)
       end
     end
   end

@@ -26,16 +26,16 @@ module DBF
 
         # Bound the read by the bytes remaining so a crafted 32-bit memo_size
         # cannot force a ~4 GiB allocation from a small memo file.
-        length = content_size(memo_size)
-        remaining = data.size - data.pos
-        length = remaining if length > remaining
-        memo_string << data.read(length) if length.positive?
+        length = clamp_length(content_size(memo_size))
+        memo_string << read_memo(length) if length.positive?
         memo_string
       end
 
       def block_size # :nodoc:
         @block_size ||= begin
-          data.rewind
+          # seek(0) rather than rewind, so reading a memo stays within the
+          # documented #read/#seek IO contract
+          data.seek(0)
           header = data.read(FPT_HEADER_SIZE)
           # A header shorter than 8 bytes cannot contain the block size field
           header && header.bytesize >= 8 ? header.unpack1('x6n') : 0

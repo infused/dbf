@@ -21,6 +21,11 @@ RSpec.describe DBF::Memo::Dbase4 do
       expect(memo.get(1)).to eq memo_text
     end
 
+    it 'reads the memo from an IO that does not respond to #size' do
+      memo = described_class.new(SizelessIO.new(StringIO.new(fpt_data)), '8b')
+      expect(memo.get(1)).to eq memo_text
+    end
+
     it 'returns nil for start_block 0' do
       memo = described_class.new(StringIO.new(fpt_data), '8b')
       expect(memo.get(0)).to be_nil

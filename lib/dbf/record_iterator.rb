@@ -67,6 +67,11 @@ module DBF
     def record_capacity
       return 0 unless @record_length.positive?
 
+      # An IO that does not expose #size cannot be bounded by file size; the
+      # declared record count still caps enumeration, and the short read at
+      # EOF ends the loop.
+      return @record_count unless @data.respond_to?(:size)
+
       available = @data.size - @header_length
       return 0 if available.negative?
 

@@ -5,6 +5,9 @@ module DBF
     class Base
       BLOCK_HEADER_SIZE = 8
       BLOCK_SIZE = 512
+      # Chunk size used when reading memo content from an IO whose total
+      # size is unknown
+      MEMO_READ_CHUNK = 64 * 1024
 
       def self.open(filename, version, max_size: nil)
         new(FileHandler.open_file(filename), version, max_size:)
@@ -42,6 +45,33 @@ module DBF
       # Bounds a memo length by max_size, when one is set
       def limit(length) # :nodoc:
         max_size && length > max_size ? max_size : length
+      end
+
+      # Clamp a memo length to the bytes the IO still holds, so a crafted
+      # length field cannot force a huge read. IO objects without #size
+      # cannot be clamped this way; read_memo bounds those reads instead.
+      def clamp_length(length) # :nodoc:
+        return length unless data.respond_to?(:size)
+
+        remaining = data.size - data.pos
+        length > remaining ? remaining : length
+      end
+
+      # Read up to length bytes of memo content. For an IO with a known size,
+      # length is already clamped to what remains, so a single read suffices.
+      # For a size-less IO, accumulate in chunks so a crafted length cannot
+      # force one huge allocation; accumulation still stops at EOF.
+      def read_memo(length) # :nodoc:
+        return data.read(length) if data.respond_to?(:size)
+
+        buffer = +''
+        while length.positive? && (chunk = data.read([length, MEMO_READ_CHUNK].min))
+          break if chunk.empty?
+
+          buffer << chunk
+          length -= chunk.bytesize
+        end
+        buffer
       end
 
       def offset(start_block) # :nodoc:
