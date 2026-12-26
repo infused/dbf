@@ -6,6 +6,10 @@
 
 - Security (CWE-248): `DBF::Database::Foxpro.new` raises `DBF::FileNotFoundError` for a path containing a null byte instead of `ArgumentError`, as `Table.new` already did
 
+### Changed
+
+- README: `find(:all)` always loads every matching record into memory, even when given a block, so the docs no longer present the block form as a way to avoid that; they now show streaming with `each` and `Record#match?` for large record sets
+
 ## 5.6.0
 
 ### Fixed

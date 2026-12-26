@@ -125,15 +125,20 @@ widget.attributes
 ```
 
 Search for records using a simple hash format. Multiple search criteria are
-ANDed. Use the block form if the resulting record set is too big. Otherwise, all records are loaded into memory.
+ANDed. Note that find(:all) loads every matching record into memory and
+returns them as an Array, even when given a block. To process a large record
+set without materializing it, stream with each and filter yourself:
 
 ```ruby
-# find all records with slot_number equal to s42
-widgets.find(:all, slot_number: 's42') do |widget|
-  # the record will be nil if deleted, but not yet pruned from the database
-  if widget
-    puts widget.serial_number
-  end
+# find all records with slot_number equal to s42 (all matches are returned)
+widgets.find(:all, slot_number: 's42')
+
+# stream instead: memory stays flat no matter how many records match
+widgets.each do |widget|
+  # widget is nil if the record is deleted but not yet pruned from the database
+  next unless widget&.match?(slot_number: 's42')
+
+  puts widget.serial_number
 end
 
 # find the first record with slot_number equal to s42
