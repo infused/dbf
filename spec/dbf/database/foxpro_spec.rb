@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require 'tmpdir'
 
 RSpec.describe DBF::Database::Foxpro do
   let(:dbf_path) { fixture('foxprodb/FOXPRO-DB-TEST.DBC') }
@@ -87,6 +88,38 @@ RSpec.describe DBF::Database::Foxpro do
         first = db.contacts
         second = db.contacts
         expect(second).to be first
+      end
+    end
+
+    describe 'when a .dbf file exists beside the container but is not listed in it' do
+      # A minimal valid table: header, one 'X' character column, terminator.
+      def orphan_bytes
+        header = (+"\x03").b.ljust(32, "\x00")
+        descriptor = 'X'.b.ljust(11, "\x00") + 'C'.b + ("\x00".b * 4) + [5, 0].pack('CC') + ("\x00".b * 14)
+        header[4, 4] = [0].pack('V')
+        header[8, 2] = [32 + descriptor.bytesize + 1].pack('v')
+        header[10, 2] = [6].pack('v')
+        header + descriptor + "\x0D".b
+      end
+
+      # A container listing no tables: header declaring no columns, no records.
+      def empty_container_bytes
+        header = (+"\x03").b.ljust(32, "\x00")
+        header[8, 2] = [33].pack('v')
+        header + "\x0D".b
+      end
+
+      it 'falls back to the short column names instead of crashing' do
+        Dir.mktmpdir do |dir|
+          File.binwrite(File.join(dir, 'container.dbc'), empty_container_bytes)
+          File.binwrite(File.join(dir, 'orphan.dbf'), orphan_bytes)
+          foxpro = DBF::Database::Foxpro.new(File.join(dir, 'container.dbc'))
+          expect(foxpro.table_names).to be_empty
+
+          table = foxpro.table('orphan')
+          expect(table.column_names).to eq ['X']
+          expect(table.record_count).to eq 0
+        end
       end
     end
   end

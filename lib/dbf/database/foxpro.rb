@@ -59,7 +59,10 @@ module DBF
       # @return [DBF::Table]
       def table(name)
         key = name.to_s
-        @opened_tables[key] ||= Table.new(table_path(name), long_names: @tables[key], max_memo_size: @max_memo_size)
+        # A .dbf beside the container that the container does not list still
+        # opens, with its short column names.
+        long_names = @tables.fetch(key, [])
+        @opened_tables[key] ||= Table.new(table_path(name), long_names:, max_memo_size: @max_memo_size)
       end
 
       # Closes the database container and every related table opened from it
