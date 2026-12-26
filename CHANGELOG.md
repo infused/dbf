@@ -13,6 +13,7 @@
 ### Changed
 
 - README: `find(:all)` always loads every matching record into memory, even when given a block, so the docs no longer present the block form as a way to avoid that; they now show streaming with `each` and `Record#match?` for large record sets
+- README: documents that a `DBF::Table` is not thread-safe, because it owns one IO with a moving read position, and that each thread or request should open its own table
 
 ## 5.6.0
 

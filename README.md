@@ -458,6 +458,9 @@ data. If you accept DBF uploads (for example in a web application), also:
 
 * DBF is read-only
 * Index files are not utilized
+* Tables are not thread-safe: a `DBF::Table` owns one IO with a moving read
+  position, so sharing one table across threads (for example between Puma
+  request threads) corrupts reads. Open a separate table per thread or request
 
 ## License
 
