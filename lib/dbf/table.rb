@@ -73,9 +73,20 @@ module DBF
       Encoder.check(encoding) if encoding
       validate_max_memo_size(max_memo_size)
       @data = FileHandler.open_data(data)
-      @user_encoding = encoding
-      @encoding = determine_encoding
-      @memo = open_memo(data, memo, max_memo_size)
+      # Parse the header and columns eagerly so a malformed file fails here
+      # rather than on first access, leaving an open handle behind. A file
+      # opened from a path belongs to this table and is closed when opening
+      # fails; an IO passed in by the caller stays theirs to close.
+      begin
+        @user_encoding = encoding
+        @encoding = determine_encoding
+        @memo = open_memo(data, memo, max_memo_size)
+        columns
+      rescue StandardError
+        @memo&.close
+        @data.close if data.is_a?(String)
+        raise
+      end
       @name = name
       yield self if block_given?
     end
@@ -247,13 +258,8 @@ module DBF
       @user_encoding || header.encoding || Encoding.default_external
     end
 
-    # Close a data file opened from a path if its memo cannot be opened, so
-    # the failed Table does not leak a file handle.
     def open_memo(data, memo, max_size) # :nodoc:
       FileHandler.open_memo(data, memo, version_config.memo_class, version, max_size:)
-    rescue DBF::Error
-      @data.close if data.is_a?(String)
-      raise
     end
 
     def validate_max_memo_size(max_memo_size) # :nodoc:

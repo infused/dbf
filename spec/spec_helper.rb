@@ -41,12 +41,12 @@ class SizelessIO
     @io = io
   end
 
-  def read(*args)
-    @io.read(*args)
+  def read(*)
+    @io.read(*)
   end
 
-  def seek(*args)
-    @io.seek(*args)
+  def seek(*)
+    @io.seek(*)
   end
 
   def pos

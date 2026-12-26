@@ -54,7 +54,7 @@ module DBF
         return length unless data.respond_to?(:size)
 
         remaining = data.size - data.pos
-        length > remaining ? remaining : length
+        [length, remaining].min
       end
 
       # Read up to length bytes of memo content. For an IO with a known size,

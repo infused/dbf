@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require 'spec_helper'
+require 'tempfile'
 
 RSpec.describe DBF::Table do
   let(:dbf_path) { fixture('dbase_83.dbf') }
@@ -34,6 +35,45 @@ RSpec.describe DBF::Table do
     describe 'when data is nil' do
       it 'raises ArgumentError' do
         expect { DBF::Table.new nil }.to raise_error(ArgumentError, 'data must be a file path or an IO-like object responding to #read and #seek')
+      end
+    end
+
+    describe 'when the file declares a column with an empty name' do
+      # A 32-byte header, one all-zero descriptor (empty name), and the
+      # header terminator. The record length leaves room for one column.
+      def bad_column_bytes
+        header = (+"\x03").b.ljust(32, "\x00")
+        header[4, 4] = [0].pack('V')
+        header[8, 2] = [65].pack('v')
+        header[10, 2] = [2].pack('v')
+        header + ("\x00".b * 32) + "\x0D".b
+      end
+
+      it 'raises DBF::Column::InvalidNameError when opened, not on first access' do
+        expect { DBF::Table.new(StringIO.new(bad_column_bytes)) }.to raise_error(DBF::Column::InvalidNameError)
+      end
+
+      it 'closes a file it opened from a path' do
+        Tempfile.create(['bad', '.dbf']) do |file|
+          file.binmode
+          file.write(bad_column_bytes)
+          file.close
+
+          opened = nil
+          allow(File).to receive(:open).and_wrap_original do |original, *args, &block|
+            opened = original.call(*args, &block)
+            opened
+          end
+
+          expect { DBF::Table.new(file.path) }.to raise_error(DBF::Column::InvalidNameError)
+          expect(opened).to be_closed
+        end
+      end
+
+      it 'does not close an IO passed in by the caller' do
+        data = StringIO.new(bad_column_bytes)
+        expect { DBF::Table.new(data) }.to raise_error(DBF::Column::InvalidNameError)
+        expect(data).to_not be_closed
       end
     end
 

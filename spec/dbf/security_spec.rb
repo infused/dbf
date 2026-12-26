@@ -188,8 +188,8 @@ RSpec.describe 'DBF security' do # rubocop:disable RSpec/DescribeClass
       bytes = dbf_table(record_count: 1_000_000, record_length: 0,
                         columns: [dbf_column(name: 'A', type: 'C', length: 9)],
                         records: " #{'x' * 9}")
-      table = DBF::Table.new(StringIO.new(bytes))
-      expect { table.columns }.to warn_ignored_columns
+      table = nil
+      expect { table = DBF::Table.new(StringIO.new(bytes)) }.to warn_ignored_columns
       expect(table.each.to_a).to be_empty
     end
   end
@@ -394,15 +394,15 @@ RSpec.describe 'DBF security' do # rubocop:disable RSpec/DescribeClass
     it 'ignores descriptors beyond header_length' do
       bytes = dbf_header(record_count: 1, header_length: 32 + (2 * 32) + 1, record_length: 1_000) +
         columns.join + "\x0D".b
-      table = DBF::Table.new(StringIO.new(bytes))
-      expect { table.columns }.to output(/the first 2: they do not fit within the header length of 97 bytes/).to_stderr
+      table = nil
+      expect { table = DBF::Table.new(StringIO.new(bytes)) }.to output(/the first 2: they do not fit within the header length of 97 bytes/).to_stderr
       expect(table.columns.size).to eq 2
     end
 
     it 'ignores columns that do not fit within record_length' do
       bytes = dbf_table(record_count: 0xFFFF_FFFF, record_length: 1 + 255 + 10, columns:)
-      table = DBF::Table.new(StringIO.new(bytes))
-      expect { table.columns }.to output(/the first 1: they do not fit within the record length of 266 bytes/).to_stderr
+      table = nil
+      expect { table = DBF::Table.new(StringIO.new(bytes)) }.to output(/the first 1: they do not fit within the record length of 266 bytes/).to_stderr
       expect(table.columns.sum(&:length)).to be <= 265
     end
   end
@@ -479,8 +479,8 @@ RSpec.describe 'DBF security' do # rubocop:disable RSpec/DescribeClass
 
     it 'declares no more columns than a record has bytes' do
       bytes = dbf_table(record_count: 3, record_length: 3, columns:, records: ' ' * 9)
-      table = DBF::Table.new(StringIO.new(bytes))
-      expect { table.columns }.to warn_ignored_columns
+      table = nil
+      expect { table = DBF::Table.new(StringIO.new(bytes)) }.to warn_ignored_columns
       expect(table.columns.size).to eq 2
     end
 
