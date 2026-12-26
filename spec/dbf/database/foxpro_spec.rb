@@ -81,6 +81,52 @@ RSpec.describe DBF::Database::Foxpro do
         expect(table.column_names.first(3)).to eq %w[Café naïve LAST_NAME]
       end
     end
+
+    describe 'repeated access to the same table' do
+      it 'returns the same instance, holding one handle per related table' do
+        first = db.contacts
+        second = db.contacts
+        expect(second).to be first
+      end
+    end
+  end
+
+  describe '.open' do
+    it 'closes the database after the block returns' do
+      database = nil
+      DBF::Database::Foxpro.open(dbf_path) { |db| database = db }
+      expect(database).to be_closed
+    end
+
+    it 'returns the database without a block' do
+      database = DBF::Database::Foxpro.open(dbf_path)
+      expect(database).to be_a(DBF::Database::Foxpro)
+      database.close
+    end
+  end
+
+  describe '#close' do
+    it 'closes the container and the related tables opened from it' do
+      db = DBF::Database::Foxpro.new dbf_path
+      contacts = db.contacts
+      db.close
+      expect(db).to be_closed
+      expect(contacts).to be_closed
+    end
+
+    it 'closes the container when no related tables were opened' do
+      db = DBF::Database::Foxpro.new dbf_path
+      db.close
+      expect(db).to be_closed
+    end
+
+    it 'can be called more than once' do
+      db = DBF::Database::Foxpro.new dbf_path
+      db.contacts
+      db.close
+      expect { db.close }.to_not raise_error
+      expect(db).to be_closed
+    end
   end
 
   describe '#table_path' do

@@ -7,6 +7,7 @@
 - Security (CWE-248): `DBF::Database::Foxpro.new` raises `DBF::FileNotFoundError` for a path containing a null byte instead of `ArgumentError`, as `Table.new` already did
 - Security (CWE-248): a data IO that responds to the documented `#read`/`#seek` contract but not to `#size` no longer raises `NoMethodError` during enumeration; record capacity falls back to the declared record count and reads still end at EOF. Memo reads clamp by the bytes remaining when the IO's size is known, or read in chunks when it is not, and the FoxPro memo reader seeks to the start of the file instead of rewinding
 - Security (CWE-404): `Table.new` parses the header and columns eagerly and closes the file it opened when that fails, so a malformed file passed as a path raises `DBF::Error` at open instead of leaking a file handle until garbage collection on first record access
+- Security (CWE-404): `DBF::Database::Foxpro` gains `#close`, `#closed?`, and a `DBF::Table.open`-style `.open` block form, and repeated access to a related table returns the same instance, so an application can close every handle a database container opened instead of leaking them until garbage collection
 
 ### Changed
 

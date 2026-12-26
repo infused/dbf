@@ -355,6 +355,17 @@ contacts = DBF::Database::Foxpro.new('contact_database.dbc').contacts
 my_contact = contacts.record(1).spouses_interests
 ```
 
+Repeated access to a related table returns the same `DBF::Table` instance.
+Use the block form, or call `#close`, to close the container and every table
+opened from it:
+
+```ruby
+DBF::Database::Foxpro.open('contact_database.dbc') do |db|
+  puts db.contacts.record(1).spouses_interests
+end
+# the container and its tables are closed here
+```
+
 ## dBase version compatibility
 
 The basic dBase data types are generally supported well. Support for the

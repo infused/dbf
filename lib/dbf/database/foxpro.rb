@@ -25,6 +25,7 @@ module DBF
       def initialize(path, max_memo_size: nil)
         @path = path
         @max_memo_size = max_memo_size
+        @opened_tables = {}
         # Open first: Table.new turns a bad path into a DBF::Error, while
         # File.dirname raises ArgumentError for one containing a null byte.
         @db = DBF::Table.new(@path, max_memo_size:)
@@ -32,16 +33,44 @@ module DBF
         @tables = extract_dbc_data
       end
 
+      # Opens a database like .new, but when given a block, yields the
+      # database, closes it and every table opened from it when the block
+      # returns, and returns the block's value — the same contract as
+      # DBF::Table.open.
+      def self.open(path, max_memo_size: nil)
+        db = new(path, max_memo_size: max_memo_size)
+        return db unless block_given?
+
+        begin
+          yield db
+        ensure
+          db.close
+        end
+      end
+
       def table_names
         @tables.keys
       end
 
-      # Returns table with given name
+      # Returns table with given name. Repeated calls return the same
+      # instance, so the database holds one open handle per related table.
       #
       # @param name [String]
       # @return [DBF::Table]
       def table(name)
-        Table.new(table_path(name), long_names: @tables[name], max_memo_size: @max_memo_size)
+        key = name.to_s
+        @opened_tables[key] ||= Table.new(table_path(name), long_names: @tables[key], max_memo_size: @max_memo_size)
+      end
+
+      # Closes the database container and every related table opened from it
+      def close
+        @opened_tables.each_value(&:close)
+        @db.close
+      end
+
+      # @return [Boolean]
+      def closed?
+        @db.closed? && @opened_tables.each_value.all?(&:closed?)
       end
 
       # Searches the database directory for the table's dbf file
