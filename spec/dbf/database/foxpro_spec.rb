@@ -26,6 +26,39 @@ RSpec.describe DBF::Database::Foxpro do
       end
     end
 
+    describe 'when given an ordinary table instead of a container' do
+      it 'raises a DBF::Error naming the file' do
+        expect { DBF::Database::Foxpro.new(fixture('dbase_03.dbf')) }
+          .to raise_error(DBF::FileError, 'not a Visual FoxPro database container: dbase_03.dbf')
+      end
+
+      it 'closes the file' do
+        opened = capture_opened_table
+        expect { DBF::Database::Foxpro.new(fixture('dbase_03.dbf')) }.to raise_error(DBF::Error)
+        expect(opened.call).to be_closed
+      end
+    end
+
+    describe 'when reading the container fails' do
+      it 'closes the file and passes the error on' do
+        opened = capture_opened_table { |table| allow(table).to receive(:each).and_raise(Errno::EIO) }
+        expect { DBF::Database::Foxpro.new(dbf_path) }.to raise_error(Errno::EIO)
+        expect(opened.call).to be_closed
+      end
+    end
+
+    # Yields the container table as Foxpro.new opens it; the returned lambda
+    # gives the table afterwards.
+    def capture_opened_table
+      opened = nil
+      allow(DBF::Table).to receive(:new).and_wrap_original do |original, *args, **options|
+        opened = original.call(*args, **options)
+        yield opened if block_given?
+        opened
+      end
+      -> { opened }
+    end
+
     describe 'it loads the example db correctly' do
       it 'shows a correct list of tables' do
         expect(db.table_names.sort).to eq(%w[contacts calls setup types].sort)
@@ -130,27 +163,22 @@ RSpec.describe DBF::Database::Foxpro do
     end
 
     describe 'when a .dbf file exists beside the container but is not listed in it' do
-      # A minimal valid table: header, one 'X' character column, terminator.
-      def orphan_bytes
-        header = (+"\x03").b.ljust(32, "\x00")
-        descriptor = 'X'.b.ljust(11, "\x00") + 'C'.b + ("\x00".b * 4) + [5, 0].pack('CC') + ("\x00".b * 14)
-        header[4, 4] = [0].pack('V')
-        header[8, 2] = [32 + descriptor.bytesize + 1].pack('v')
-        header[10, 2] = [6].pack('v')
-        header + descriptor + "\x0D".b
+      # A table file with the given 5-byte character columns and no records.
+      def empty_table_bytes(*names)
+        descriptors = names.map { |name| [name, 'C', 5, 0].pack('a11 a x4 C C x14') }.join
+        header_length = 32 + descriptors.bytesize + 1
+        [3, 0, header_length, 1 + (5 * names.size)].pack('C x3 V v v x20') + descriptors + "\x0D".b
       end
 
-      # A container listing no tables: header declaring no columns, no records.
+      # A container listing no tables
       def empty_container_bytes
-        header = (+"\x03").b.ljust(32, "\x00")
-        header[8, 2] = [33].pack('v')
-        header + "\x0D".b
+        empty_table_bytes('OBJECTID', 'PARENTID', 'OBJECTTYPE', 'OBJECTNAME')
       end
 
       it 'falls back to the short column names instead of crashing' do
         Dir.mktmpdir do |dir|
           File.binwrite(File.join(dir, 'container.dbc'), empty_container_bytes)
-          File.binwrite(File.join(dir, 'orphan.dbf'), orphan_bytes)
+          File.binwrite(File.join(dir, 'orphan.dbf'), empty_table_bytes('X'))
           foxpro = DBF::Database::Foxpro.new(File.join(dir, 'container.dbc'))
           expect(foxpro.table_names).to be_empty
 

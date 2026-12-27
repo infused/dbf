@@ -11,6 +11,9 @@ module DBF
   # a linux server.
   module Database
     class Foxpro
+      # Columns every container has, and that its tables are read from
+      CONTAINER_COLUMNS = %w[objectid parentid objecttype objectname].freeze
+
       # Opens a DBF::Database::Foxpro
       # Examples:
       #   # working with a database stored on the filesystem
@@ -22,6 +25,7 @@ module DBF
       # @param path [String]
       # @param max_memo_size [optional Integer] Bytes to read from each memo
       #   of the container and its tables; see DBF::Table.new
+      # @raise [DBF::FileError] if the file is not a database container
       def initialize(path, max_memo_size: nil)
         @path = path
         @max_memo_size = max_memo_size
@@ -31,8 +35,14 @@ module DBF
         # Open first: Table.new turns a bad path into a DBF::Error, while
         # File.dirname raises ArgumentError for one containing a null byte.
         @db = DBF::Table.new(@path, max_memo_size:)
-        @dirname = File.dirname(@path)
-        @tables = extract_dbc_data
+        begin
+          @dirname = File.dirname(@path)
+          validate_container
+          @tables = extract_dbc_data
+        rescue StandardError
+          @db.close
+          raise
+        end
       end
 
       # Opens a database like .new, but when given a block, yields the
@@ -125,6 +135,14 @@ module DBF
       # method names are never dispatched to a table (see Record).
       def table_method?(name) # :nodoc:
         !Record::RESERVED_METHODS.include?(name) && @tables.key?(name)
+      end
+
+      # An ordinary table opens just as well as a container, but has none of
+      # the columns that describe the related tables.
+      def validate_container # :nodoc:
+        return if (CONTAINER_COLUMNS - @db.columns.map(&:underscored_name)).empty?
+
+        raise DBF::FileError.new("not a Visual FoxPro database container: #{FileHandler.display_name(@path)}", path: @path)
       end
 
       # This method extracts the data from the database container. This is
