@@ -74,8 +74,8 @@ module DBF
       validate_max_memo_size(max_memo_size)
       @data = FileHandler.open_data(data)
       # Parse the header and columns eagerly so a malformed file fails here
-      # rather than on first access, leaving an open handle behind. A file
-      # opened from a path belongs to this table and is closed when opening
+      # rather than on first access, leaving an open handle behind. A data or
+      # memo file opened here belongs to this table and is closed when opening
       # fails; an IO passed in by the caller stays theirs to close.
       begin
         @user_encoding = encoding
@@ -83,7 +83,7 @@ module DBF
         @memo = open_memo(data, memo, max_memo_size)
         columns
       rescue StandardError
-        @memo&.close
+        @memo&.close if memo.nil? || memo.is_a?(String)
         @data.close if data.is_a?(String)
         raise
       end

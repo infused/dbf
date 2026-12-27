@@ -2,6 +2,7 @@
 
 require 'spec_helper'
 require 'tempfile'
+require 'tmpdir'
 
 RSpec.describe DBF::Table do
   let(:dbf_path) { fixture('dbase_83.dbf') }
@@ -74,6 +75,43 @@ RSpec.describe DBF::Table do
         data = StringIO.new(bad_column_bytes)
         expect { DBF::Table.new(data) }.to raise_error(DBF::Column::InvalidNameError)
         expect(data).to_not be_closed
+      end
+
+      # The same file marked as dBase III with memo, so the memo is opened
+      def bad_column_bytes_with_memo
+        bad_column_bytes.tap { |bytes| bytes.setbyte(0, 0x83) }
+      end
+
+      it 'does not close a memo IO passed in by the caller' do
+        memo = StringIO.new
+        expect { DBF::Table.new(StringIO.new(bad_column_bytes_with_memo), memo) }
+          .to raise_error(DBF::Column::InvalidNameError)
+        expect(memo).to_not be_closed
+      end
+
+      it 'closes a memo it opened from a path' do
+        opened = nil
+        allow(DBF::Memo::Dbase3).to receive(:open).and_wrap_original do |original, *args, **options|
+          opened = original.call(*args, **options)
+        end
+
+        expect { DBF::Table.new(StringIO.new(bad_column_bytes_with_memo), memo_path) }
+          .to raise_error(DBF::Column::InvalidNameError)
+        expect(opened).to be_closed
+      end
+
+      it 'closes a memo it found beside the data file' do
+        Dir.mktmpdir do |dir|
+          File.binwrite(File.join(dir, 'bad.dbf'), bad_column_bytes_with_memo)
+          FileUtils.cp(memo_path, File.join(dir, 'bad.dbt'))
+          opened = nil
+          allow(DBF::Memo::Dbase3).to receive(:open).and_wrap_original do |original, *args, **options|
+            opened = original.call(*args, **options)
+          end
+
+          expect { DBF::Table.new(File.join(dir, 'bad.dbf')) }.to raise_error(DBF::Column::InvalidNameError)
+          expect(opened).to be_closed
+        end
       end
     end
 
