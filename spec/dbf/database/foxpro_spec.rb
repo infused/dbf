@@ -93,6 +93,17 @@ RSpec.describe DBF::Database::Foxpro do
       end
     end
 
+    describe 'when the name differs in case from the one the container lists' do
+      it 'keeps the long column names' do
+        expect(db.table('CONTACTS').column_names).to eq db.contacts.column_names
+      end
+
+      it 'accepts a symbol' do
+        expect(db.table(:contacts).column_names).to eq db.contacts.column_names
+        expect(db.table(:Contacts).column_names).to eq db.contacts.column_names
+      end
+    end
+
     describe 'when the container supplies fewer long names than columns' do
       it 'falls back to the short column name instead of crashing' do
         table = DBF::Database::Table.new(fixture('foxprodb/contacts.dbf'), long_names: [])
@@ -164,21 +175,22 @@ RSpec.describe DBF::Database::Foxpro do
 
     describe 'when a .dbf file exists beside the container but is not listed in it' do
       # A table file with the given 5-byte character columns and no records.
-      def empty_table_bytes(*names)
+      def table_bytes(*names)
         descriptors = names.map { |name| [name, 'C', 5, 0].pack('a11 a x4 C C x14') }.join
         header_length = 32 + descriptors.bytesize + 1
-        [3, 0, header_length, 1 + (5 * names.size)].pack('C x3 V v v x20') + descriptors + "\x0D".b
+        header = [3, 0, header_length, 1 + (5 * names.size)].pack('C x3 V v v x20')
+        header + descriptors + "\x0D".b
       end
 
       # A container listing no tables
-      def empty_container_bytes
-        empty_table_bytes('OBJECTID', 'PARENTID', 'OBJECTTYPE', 'OBJECTNAME')
+      def container_bytes
+        table_bytes('OBJECTID', 'PARENTID', 'OBJECTTYPE', 'OBJECTNAME')
       end
 
       it 'falls back to the short column names instead of crashing' do
         Dir.mktmpdir do |dir|
-          File.binwrite(File.join(dir, 'container.dbc'), empty_container_bytes)
-          File.binwrite(File.join(dir, 'orphan.dbf'), empty_table_bytes('X'))
+          File.binwrite(File.join(dir, 'container.dbc'), container_bytes)
+          File.binwrite(File.join(dir, 'orphan.dbf'), table_bytes('X'))
           foxpro = DBF::Database::Foxpro.new(File.join(dir, 'container.dbc'))
           expect(foxpro.table_names).to be_empty
 

@@ -68,13 +68,10 @@ module DBF
       # with its own IO, so reading one never moves the read position of
       # another. Keep the returned table to read from it repeatedly.
       #
-      # @param name [String]
+      # @param name [String, Symbol] matched case-insensitively
       # @return [DBF::Table]
       def table(name)
-        # A .dbf beside the container that the container does not list still
-        # opens, with its short column names.
-        long_names = @tables.fetch(name.to_s, [])
-        Table.new(table_path(name), long_names:, max_memo_size: @max_memo_size).tap do |table|
+        Table.new(table_path(name), long_names: long_names_for(name.to_s), max_memo_size: @max_memo_size).tap do |table|
           @opened_tables[table] = true
         end
       end
@@ -135,6 +132,14 @@ module DBF
       # method names are never dispatched to a table (see Record).
       def table_method?(name) # :nodoc:
         !Record::RESERVED_METHODS.include?(name) && @tables.key?(name)
+      end
+
+      # The long column names the container lists for a table, matching its name
+      # case-insensitively as #table_path does. A .dbf beside the container that
+      # the container does not list still opens, with its short column names.
+      def long_names_for(name) # :nodoc:
+        listed = @tables.key?(name) ? name : table_names.find { |table_name| table_name.to_s.casecmp?(name) }
+        listed ? @tables[listed] : []
       end
 
       # An ordinary table opens just as well as a container, but has none of

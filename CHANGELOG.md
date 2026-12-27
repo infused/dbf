@@ -10,6 +10,7 @@
 - Security (CWE-404): `DBF::Database::Foxpro` gains `#close`, `#closed?`, and a `DBF::Table.open`-style `.open` block form, so an application can close every handle a database container opened instead of leaking them until garbage collection. Each access to a related table still returns a new table with its own IO; the database tracks them with weak references, so a table that is no longer used can be collected before the database is closed
 - Security (CWE-248): `DBF::Database::Foxpro#table` returns a table with its short column names when a `.dbf` file exists beside the container but the container does not list it, instead of raising `NoMethodError` on first column access
 - Security (CWE-404, CWE-248): `DBF::Database::Foxpro.new` closes the container when reading it fails, and raises `DBF::FileError` for a file that is not a database container, such as an ordinary `.dbf`, instead of `NoMethodError`
+- `DBF::Database::Foxpro#table` matches the names listed in the container case-insensitively, as it already did for file names, so `db.table('CONTACTS')` no longer silently returns short column names
 
 ### Changed
 
