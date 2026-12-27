@@ -12,6 +12,7 @@
 - Security (CWE-404, CWE-248): `DBF::Database::Foxpro.new` closes the container when reading it fails, and raises `DBF::FileError` for a file that is not a database container, such as an ordinary `.dbf`, instead of `NoMethodError`
 - `DBF::Database::Foxpro#table` matches the names listed in the container case-insensitively, as it already did for file names, so `db.table('CONTACTS')` no longer silently returns short column names
 - `Table.new` raises its usual `ArgumentError` for a data object that does not respond to `#pos`, which reading has always needed, instead of `NoMethodError`; the error message and docs now list `#pos` along with `#read` and `#seek`
+- dBase III memos can be read from an IO-like object that does not respond to `#eof?`, as dBase IV and FoxPro memos already could, instead of raising `NoMethodError`
 
 ### Changed
 

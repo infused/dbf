@@ -21,6 +21,22 @@ RSpec.describe DBF::Memo::Dbase3 do
       expect(described_class.new(StringIO.new(fpt_data), '83').get(0)).to be_nil
     end
 
+    it 'reads the memo from an IO that responds to only #read, #seek, and #pos' do
+      memo_text = 'y' * 1500
+      io = SizelessIO.new(StringIO.new("#{"\x00" * block_size}#{memo_text}\u001A"))
+      expect(described_class.new(io, '83').get(1)).to eq memo_text
+    end
+
+    it 'returns nil for a start block past the end of the file' do
+      expect(described_class.new(StringIO.new(fpt_data), '83').get(2)).to be_nil
+      expect(described_class.new(StringIO.new(fpt_data), '83').get(50)).to be_nil
+    end
+
+    it 'ends an unterminated memo that fills its last block at EOF' do
+      data = "#{"\x00" * block_size}#{'y' * 1024}"
+      expect(described_class.new(StringIO.new(data), '83').get(1)).to eq 'y' * 1024
+    end
+
     it 'reads across multiple blocks until a short read terminates the loop' do
       memo_text = 'y' * 1500
       data = "#{"\x00" * block_size}#{memo_text}\u001A\u0000"

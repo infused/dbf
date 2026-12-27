@@ -66,7 +66,8 @@ module DBF
 
     # @param data [String, StringIO, IO] data Path to the dbf file or an IO-like
     #   object responding to #read, #seek, and #pos
-    # @param memo [optional String, StringIO, IO] memo Path to the memo file or an IO-like object
+    # @param memo [optional String, StringIO, IO] memo Path to the memo file or an IO-like
+    #   object responding to #read and #seek, and to #pos if it has #size
     # @param encoding [optional String, Encoding] encoding Name of the encoding or an Encoding object
     # @param max_memo_size [optional Integer] Bytes to read from each memo;
     #   longer memos are cut off. Every memo is read in full by default.

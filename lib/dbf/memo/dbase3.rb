@@ -5,24 +5,20 @@ module DBF
     class Dbase3 < Base
       def build_memo(start_block) # :nodoc:
         data.seek offset(start_block)
-        # A start block past EOF has no memo. Some Rubies (TruffleRuby) seek
-        # there instead of raising RangeError for a huge pointer.
-        return nil if data.eof?
-
-        memo_string = +''
-        loop do
-          block = data.read(BLOCK_SIZE)
-          # A memo with no terminator ends at EOF
-          break if block.nil?
-
+        # Stays nil for a start block past EOF, which has no memo. Some Rubies
+        # (TruffleRuby) seek there instead of raising RangeError for a huge
+        # pointer.
+        memo_string = nil
+        # A memo with no terminator ends at EOF, where read returns nil
+        while (block = data.read(BLOCK_SIZE))
           # The memo ends at its 0x1A terminator; bytes after it in the same
           # block are leftovers, not memo text.
           text, terminator, = block.partition("\x1A")
           text = text.delete("\000")
-          memo_string << text
+          memo_string = (memo_string || +'') << text
           break if !terminator.empty? || text.size < BLOCK_SIZE || full?(memo_string)
         end
-        max_size ? memo_string.byteslice(0, max_size) : memo_string
+        max_size ? memo_string&.byteslice(0, max_size) : memo_string
       end
 
       private
