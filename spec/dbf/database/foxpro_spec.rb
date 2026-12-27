@@ -231,6 +231,14 @@ RSpec.describe DBF::Database::Foxpro do
       expect(db).to be_closed
     end
 
+    it 'prevents further tables from being opened' do
+      db = DBF::Database::Foxpro.new dbf_path
+      db.close
+      expect { db.contacts }.to raise_error(DBF::Error, 'cannot open table contacts: the database is closed')
+      expect { db.table('calls') }.to raise_error(DBF::Error, 'cannot open table calls: the database is closed')
+      expect(db).to be_closed
+    end
+
     it 'can be called more than once' do
       db = DBF::Database::Foxpro.new dbf_path
       db.contacts

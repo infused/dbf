@@ -70,13 +70,17 @@ module DBF
       #
       # @param name [String, Symbol] matched case-insensitively
       # @return [DBF::Table]
+      # @raise [DBF::Error] if the database is closed
       def table(name)
+        raise DBF::Error, "cannot open table #{name}: the database is closed" if @db.closed?
+
         Table.new(table_path(name), long_names: long_names_for(name.to_s), max_memo_size: @max_memo_size).tap do |table|
           @opened_tables[table] = true
         end
       end
 
-      # Closes the database container and every related table opened from it
+      # Closes the database container and every related table opened from it.
+      # No more tables can be opened afterwards.
       def close
         # A snapshot, since another thread may open a table during the loop
         tables = @opened_tables.keys
