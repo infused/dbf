@@ -2,6 +2,9 @@
 
 module DBF
   module FileHandler
+    # Methods a data object must respond to when it is not a file path
+    DATA_IO_METHODS = [:read, :seek, :pos].freeze
+
     module_function
 
     def open_data(data)
@@ -11,7 +14,7 @@ module DBF
       when String
         open_file(data)
       else
-        raise ArgumentError, 'data must be a file path or an IO-like object responding to #read and #seek' unless data.respond_to?(:read) && data.respond_to?(:seek)
+        raise ArgumentError, 'data must be a file path or an IO-like object responding to #read, #seek, and #pos' unless DATA_IO_METHODS.all? { |method| data.respond_to?(method) }
 
         # DBF is a binary format; a File opened in text mode would corrupt
         # reads on Windows.

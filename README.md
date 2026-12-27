@@ -63,6 +63,8 @@ data = File.open('widgets.dbf', 'rb')
 widgets = DBF::Table.new(data)
 ```
 
+Any IO-like object that responds to `#read`, `#seek`, and `#pos` works.
+
 All errors raised by the library inherit from DBF::Error, so you can rescue
 the library as a unit:
 

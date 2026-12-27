@@ -31,12 +31,18 @@ RSpec.describe DBF::FileHandler do
 
     it 'raises ArgumentError when given nil' do
       expect { described_class.open_data(nil) }
-        .to raise_error(ArgumentError, 'data must be a file path or an IO-like object responding to #read and #seek')
+        .to raise_error(ArgumentError, 'data must be a file path or an IO-like object responding to #read, #seek, and #pos')
     end
 
     it 'raises ArgumentError when given an unsupported type' do
       expect { described_class.open_data(42) }
-        .to raise_error(ArgumentError, 'data must be a file path or an IO-like object responding to #read and #seek')
+        .to raise_error(ArgumentError, 'data must be a file path or an IO-like object responding to #read, #seek, and #pos')
+    end
+
+    it 'raises ArgumentError for an object that does not respond to #pos' do
+      io = Struct.new(:read, :seek).new
+      expect { described_class.open_data(io) }
+        .to raise_error(ArgumentError, 'data must be a file path or an IO-like object responding to #read, #seek, and #pos')
     end
   end
 

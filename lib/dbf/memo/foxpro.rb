@@ -33,8 +33,7 @@ module DBF
 
       def block_size # :nodoc:
         @block_size ||= begin
-          # seek(0) rather than rewind, so reading a memo stays within the
-          # documented #read/#seek IO contract
+          # seek(0) rather than rewind, which an IO-like object may not have
           data.seek(0)
           header = data.read(FPT_HEADER_SIZE)
           # A header shorter than 8 bytes cannot contain the block size field

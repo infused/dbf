@@ -35,7 +35,7 @@ RSpec.describe DBF::Table do
 
     describe 'when data is nil' do
       it 'raises ArgumentError' do
-        expect { DBF::Table.new nil }.to raise_error(ArgumentError, 'data must be a file path or an IO-like object responding to #read and #seek')
+        expect { DBF::Table.new nil }.to raise_error(ArgumentError, 'data must be a file path or an IO-like object responding to #read, #seek, and #pos')
       end
     end
 
@@ -139,6 +139,13 @@ RSpec.describe DBF::Table do
 
     it 'accepts an io-like data object' do
       expect { DBF::Table.new data }.to_not raise_error
+    end
+
+    it 'reads a data object that responds to only #read, #seek, and #pos' do
+      path = fixture('dbase_03.dbf')
+      io_table = DBF::Table.new(SizelessIO.new(StringIO.new(File.binread(path))))
+      expect(io_table.map(&:attributes)).to eq DBF::Table.new(path).map(&:attributes)
+      expect(io_table.record(1)).to eq DBF::Table.new(path).record(1)
     end
 
     it 'accepts an io-like data and memo object' do
