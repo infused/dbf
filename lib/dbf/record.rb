@@ -43,7 +43,7 @@ module DBF
       elsif attributes.key?(key)
         attributes[key]
       elsif (index = underscored_column_names.index(key))
-        attributes[@context.columns[index].name]
+        attributes[column_names[index]]
       end
     end
 
@@ -116,7 +116,7 @@ module DBF
     end
 
     def column_names # :nodoc:
-      @column_names ||= @context.columns.map(&:name)
+      @context.column_names
     end
 
     def method_missing(method, *args) # :nodoc:
@@ -125,7 +125,7 @@ module DBF
         if @context.column_offsets && !@to_a
           column_value(index)
         else
-          attributes[@context.columns[index].name]
+          attributes[column_names[index]]
         end
       else
         super
@@ -143,7 +143,7 @@ module DBF
     end
 
     def underscored_column_names # :nodoc:
-      @underscored_column_names ||= @context.columns.map(&:underscored_name)
+      @context.underscored_column_names
     end
   end
 end

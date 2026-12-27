@@ -16,6 +16,7 @@
 ### Changed
 
 - `Table.new` (and `Table.open`) parses the header and columns immediately instead of on first access. A malformed file, such as one declaring a column with an empty name, now raises its `DBF::Error` there, so code that rescues errors only around reading records must also cover opening the table. Warnings about ignored columns are likewise printed when the table is opened
+- Column names are looked up once per table instead of once per record, so `find` with search options, and reading records by column name, is faster and allocates less
 - README: `find(:all)` always loads every matching record into memory, even when given a block, so the docs no longer present the block form as a way to avoid that; they now show streaming with `each` and `Record#match?` for large record sets
 - README: documents that a `DBF::Table` is not thread-safe, because it owns one IO with a moving read position, and that each thread or request should open its own table
 

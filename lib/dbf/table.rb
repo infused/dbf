@@ -123,7 +123,13 @@ module DBF
     end
 
     def record_context
-      @record_context ||= RecordContext.new(columns:, version:, memo: @memo, column_offsets:)
+      @record_context ||= RecordContext.new(
+        columns:, version:, memo: @memo, column_offsets:,
+        # Shared by every record, so kept apart from the array that the public
+        # #column_names returns and a caller could modify
+        column_names: columns.map(&:name).freeze,
+        underscored_column_names: columns.map(&:underscored_name).freeze
+      )
     end
 
     # All columns
