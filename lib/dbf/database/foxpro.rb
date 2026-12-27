@@ -25,7 +25,9 @@ module DBF
       def initialize(path, max_memo_size: nil)
         @path = path
         @max_memo_size = max_memo_size
-        @opened_tables = {}
+        # Weak references, so that tracking a table for #close does not keep
+        # it, and its file handle, alive once the caller is done with it
+        @opened_tables = ObjectSpace::WeakMap.new
         # Open first: Table.new turns a bad path into a DBF::Error, while
         # File.dirname raises ArgumentError for one containing a null byte.
         @db = DBF::Table.new(@path, max_memo_size:)
@@ -52,28 +54,32 @@ module DBF
         @tables.keys
       end
 
-      # Returns table with given name. Repeated calls return the same
-      # instance, so the database holds one open handle per related table.
+      # Opens the table with the given name. Every call returns a new table
+      # with its own IO, so reading one never moves the read position of
+      # another. Keep the returned table to read from it repeatedly.
       #
       # @param name [String]
       # @return [DBF::Table]
       def table(name)
-        key = name.to_s
         # A .dbf beside the container that the container does not list still
         # opens, with its short column names.
-        long_names = @tables.fetch(key, [])
-        @opened_tables[key] ||= Table.new(table_path(name), long_names:, max_memo_size: @max_memo_size)
+        long_names = @tables.fetch(name.to_s, [])
+        Table.new(table_path(name), long_names:, max_memo_size: @max_memo_size).tap do |table|
+          @opened_tables[table] = true
+        end
       end
 
       # Closes the database container and every related table opened from it
       def close
-        @opened_tables.each_value(&:close)
+        # A snapshot, since another thread may open a table during the loop
+        tables = @opened_tables.keys
+        tables.each(&:close)
         @db.close
       end
 
       # @return [Boolean]
       def closed?
-        @db.closed? && @opened_tables.each_value.all?(&:closed?)
+        @db.closed? && @opened_tables.keys.all?(&:closed?)
       end
 
       # Searches the database directory for the table's dbf file

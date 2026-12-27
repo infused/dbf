@@ -355,13 +355,15 @@ contacts = DBF::Database::Foxpro.new('contact_database.dbc').contacts
 my_contact = contacts.record(1).spouses_interests
 ```
 
-Repeated access to a related table returns the same `DBF::Table` instance.
-Use the block form, or call `#close`, to close the container and every table
-opened from it:
+Each access to a related table, such as `db.contacts`, opens the file again and
+returns a new `DBF::Table` with its own read position. Keep the table in a
+variable to read from it repeatedly. Use the block form, or call `#close`, to
+close the container and every table opened from it:
 
 ```ruby
 DBF::Database::Foxpro.open('contact_database.dbc') do |db|
-  puts db.contacts.record(1).spouses_interests
+  contacts = db.contacts
+  contacts.each { |contact| puts contact.spouses_interests if contact }
 end
 # the container and its tables are closed here
 ```

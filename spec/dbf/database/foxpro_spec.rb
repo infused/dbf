@@ -84,10 +84,48 @@ RSpec.describe DBF::Database::Foxpro do
     end
 
     describe 'repeated access to the same table' do
-      it 'returns the same instance, holding one handle per related table' do
-        first = db.contacts
-        second = db.contacts
-        expect(second).to be first
+      it 'returns a new table with its own IO on every call' do
+        expect(db.contacts).to_not be db.contacts
+      end
+
+      it 'can read a record while enumerating the same table' do
+        expected = db.contacts.map(&:attributes)
+        # Refill the read buffer for every record, as a table larger than the
+        # chunk size does, so a shared read position would skip or repeat rows
+        stub_const('DBF::RecordIterator::CHUNK_SIZE', 1)
+
+        rows = db.contacts.map do |contact|
+          db.contacts.record(0)
+          contact.attributes
+        end
+        expect(rows).to eq expected
+      end
+
+      it 'returns an open table after an earlier one was closed' do
+        db.contacts.close
+        expect(db.contacts.record(1).spouses_interests).to eq 'Tennis, golf'
+      end
+
+      it 'enumerates correctly while another thread reads through the same database' do
+        expected = db.contacts.map(&:attributes)
+        stub_const('DBF::RecordIterator::CHUNK_SIZE', 1)
+
+        # Joining the reader inside the loop interleaves the two threads the
+        # same way on every run
+        rows = db.contacts.map do |contact|
+          Thread.new { db.contacts.record(0) }.join
+          contact.attributes
+        end
+        expect(rows).to eq expected
+      end
+
+      it 'does not keep unreferenced tables alive', if: RUBY_ENGINE == 'ruby' do
+        opened = ObjectSpace::WeakMap.new
+        # Open the tables in a thread so no reference survives on this stack
+        Thread.new { 50.times { opened[db.contacts] = true } }.join
+        # A WeakMap can go on listing collected keys until the next GC
+        3.times { GC.start }
+        expect(opened.size).to be < 50
       end
     end
 
@@ -141,10 +179,10 @@ RSpec.describe DBF::Database::Foxpro do
   describe '#close' do
     it 'closes the container and the related tables opened from it' do
       db = DBF::Database::Foxpro.new dbf_path
-      contacts = db.contacts
+      tables = [db.contacts, db.contacts, db.calls]
       db.close
       expect(db).to be_closed
-      expect(contacts).to be_closed
+      expect(tables).to all(be_closed)
     end
 
     it 'closes the container when no related tables were opened' do
