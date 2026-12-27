@@ -269,11 +269,11 @@ class CreateBooks < ActiveRecord::Migration
 end
 ```
 
-If you have initialized the DBF::Table with raw data, you will need to set the
-exported table name manually:
+If you have initialized the DBF::Table with raw data, you will need to give the
+exported table name when opening it:
 
 ```ruby
-table.name = 'my_table_name'
+table = DBF::Table.new(StringIO.new('raw binary data'), name: 'my_table_name')
 ```
 
 ## Migrating to Sequel
@@ -302,11 +302,11 @@ Sequel.migration do
 end
 ```
 
-If you have initialized the DBF::Table with raw data, you will need to set the
-exported table name manually:
+If you have initialized the DBF::Table with raw data, you will need to give the
+exported table name when opening it:
 
 ```ruby
-table.name = 'my_table_name'
+table = DBF::Table.new(StringIO.new('raw binary data'), name: 'my_table_name')
 ```
 
 ## Command-line utility
